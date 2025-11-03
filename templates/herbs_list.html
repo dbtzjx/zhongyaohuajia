@@ -33,7 +33,7 @@
     <tr data-name="{{ h.name_cn }}" data-py="{{ h.pinyin_full or '' }}" data-pyabbr="{{ h.pinyin_abbr or '' }}" data-synonyms="{{ h.synonyms or '' }}">
       <td class="col-name" title="{{ h.name_cn }}">{{ h.name_cn }}</td>
       <td>
-        <input type="number" step="0.1" name="unit_price_yuan_per_g" value="{{ '%.1f'|format(h.unit_price_yuan_per_g or 0) }}" min="0" style="width:90px" form="edit-{{ h.id }}">
+        <input type="number" step="0.01" name="unit_price_yuan_per_g" value="{{ '%.2f'|format(h.unit_price_yuan_per_g or 0) }}" min="0" style="width:90px" form="edit-{{ h.id }}">
       </td>
       <td>
         <input type="text" name="note" value="{{ h.note or '' }}" placeholder="功能主治" style="width:100%" form="edit-{{ h.id }}">

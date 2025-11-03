@@ -4,6 +4,7 @@ import csv
 import io
 import os
 import shutil
+import sys
 from datetime import datetime, date
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
@@ -43,10 +44,11 @@ def get_db():
 
 
 # Ensure folders
-TEMPLATES_DIR = Path("templates")
-STATIC_DIR = Path("static")
-TEMPLATES_DIR.mkdir(exist_ok=True)
-STATIC_DIR.mkdir(exist_ok=True)
+TEMPLATES_DIR = Path(os.environ.get("TEMPLATES_DIR", "templates"))
+STATIC_DIR = Path(os.environ.get("STATIC_DIR", "static"))
+if not getattr(sys, 'frozen', False):
+    TEMPLATES_DIR.mkdir(exist_ok=True)
+    STATIC_DIR.mkdir(exist_ok=True)
 
 
 from fastapi.templating import Jinja2Templates
@@ -93,7 +95,7 @@ def _auto_seed():
         ]
         for name, price_str, syns, note in herbs_data:
             p_full, p_abbr = gen_pinyin(name)
-            price = Decimal(price_str).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)
+            price = Decimal(price_str).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
             db.add(
                 Herb(
                     name_cn=name,
@@ -166,11 +168,11 @@ def herbs_create(
     db: Session = Depends(get_db),
 ):
     p_full, p_abbr = gen_pinyin(name_cn)
-    # quantize to 1 decimal
+    # quantize to 2 decimals
     try:
-        price = Decimal(str(unit_price_yuan_per_g)).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)
+        price = Decimal(str(unit_price_yuan_per_g)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
     except Exception:
-        price = Decimal('0.0')
+        price = Decimal('0.00')
     herb = Herb(
         name_cn=name_cn.strip(),
         pinyin_full=p_full,
@@ -213,7 +215,7 @@ def herbs_update(
     if synonyms is not None:
         herb.synonyms = synonyms
     try:
-        herb.unit_price_yuan_per_g = Decimal(str(unit_price_yuan_per_g)).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)
+        herb.unit_price_yuan_per_g = Decimal(str(unit_price_yuan_per_g)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
     except Exception:
         pass
     if category is not None:
@@ -400,9 +402,9 @@ async def herbs_import(request: Request, file: UploadFile = File(...), db: Sessi
             # 价格
             try:
                 price_val = row.get(price_col)
-                herb.unit_price_yuan_per_g = Decimal(str(price_val or 0)).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)
+                herb.unit_price_yuan_per_g = Decimal(str(price_val or 0)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
             except Exception as ex:
-                herb.unit_price_yuan_per_g = Decimal('0.0')
+                herb.unit_price_yuan_per_g = Decimal('0.00')
                 if len(warnings) < 10:
                     warnings.append(f"第{row_idx}行：价格解析失败，已置0。原值={row.get(price_col)!r}")
             # 其他字段
@@ -693,7 +695,7 @@ async def prescription_create(
         try:
             hid = int(herb_ids[i]) if herb_ids[i] else None
             grams = int(grams_list[i] or 0)
-            unit_price = Decimal(str(unit_prices[i] or 0)).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)
+            unit_price = Decimal(str(unit_prices[i] or 0)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
             name = names[i] or ""
         except Exception:
             continue
@@ -942,7 +944,7 @@ def admin_seed(db: Session = Depends(get_db)):
     for name, price_str, syns, note in herbs_data:
         herb = db.execute(select(Herb).where(Herb.name_cn == name)).scalar_one_or_none()
         p_full, p_abbr = gen_pinyin(name)
-        price = Decimal(price_str).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)
+        price = Decimal(price_str).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
         if herb is None:
             herb = Herb(
                 name_cn=name,

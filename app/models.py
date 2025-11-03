@@ -33,7 +33,7 @@ class Herb(Base):
     pinyin_full: Mapped[Optional[str]] = mapped_column(String(200), index=True)
     pinyin_abbr: Mapped[Optional[str]] = mapped_column(String(100), index=True)
     synonyms: Mapped[Optional[str]] = mapped_column(Text)  # semicolon separated
-    unit_price_yuan_per_g: Mapped[float] = mapped_column(Numeric(10, 1), default=0.0)
+    unit_price_yuan_per_g: Mapped[float] = mapped_column(Numeric(10, 2), default=0.0)
     category: Mapped[Optional[str]] = mapped_column(String(100))
     note: Mapped[Optional[str]] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_ts)
@@ -104,8 +104,8 @@ class PrescriptionItem(Base):
     herb_id: Mapped[Optional[int]] = mapped_column(ForeignKey("herbs.id"))
     herb_name_snapshot: Mapped[str] = mapped_column(String(100))
     grams: Mapped[int] = mapped_column(Integer, default=10)
-    unit_price_yuan_per_g: Mapped[float] = mapped_column(Numeric(10, 1), default=0.0)
-    line_total_yuan: Mapped[float] = mapped_column(Numeric(12, 1), default=0.0)
+    unit_price_yuan_per_g: Mapped[float] = mapped_column(Numeric(10, 2), default=0.0)
+    line_total_yuan: Mapped[float] = mapped_column(Numeric(12, 2), default=0.0)
 
     prescription: Mapped[Prescription] = relationship(back_populates="items")
     herb: Mapped[Optional[Herb]] = relationship(back_populates="items")

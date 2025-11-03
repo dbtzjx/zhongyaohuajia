@@ -127,7 +127,7 @@
   }
   function renderSuggest(){
     if(currentList.length===0){ suggestBox.innerHTML=''; suggestBox.classList.remove('open'); return; }
-    suggestBox.innerHTML = '<ul>'+currentList.map((it,i)=>`<li data-i="${i}" class="${i===selIndex?'active':''}">${it.name_cn}<span class=\"muted\"> ¥${(it.unit_price_yuan_per_g).toFixed?it.unit_price_yuan_per_g.toFixed(1):it.unit_price_yuan_per_g}/g</span></li>`).join('')+'</ul>';
+    suggestBox.innerHTML = '<ul>'+currentList.map((it,i)=>`<li data-i="${i}" class="${i===selIndex?'active':''}">${it.name_cn}<span class=\"muted\"> ¥${(it.unit_price_yuan_per_g).toFixed?it.unit_price_yuan_per_g.toFixed(2):it.unit_price_yuan_per_g}/g</span></li>`).join('')+'</ul>';
     positionSuggest();
     suggestBox.classList.add('open');
   }
@@ -228,8 +228,8 @@
     const tr = document.createElement('tr');
     tr.innerHTML = `<td>${name}<input type="hidden" name="item_name" value="${name}"><input type="hidden" name="item_herb_id" value="${id}"></td>
       <td>${grams}<input type="hidden" name="item_grams" value="${grams}"></td>
-      <td>${Number(price).toFixed(1)}<input type="hidden" name="item_unit_price" value="${Number(price).toFixed(1)}"></td>
-      <td class="row-total">${line.toFixed(1)}</td>
+      <td>${Number(price).toFixed(2)}<input type="hidden" name="item_unit_price" value="${Number(price).toFixed(2)}"></td>
+      <td class="row-total">${line.toFixed(2)}</td>
       <td><button type="button" class="btn-del-row">删除</button></td>`;
     itemsBody.appendChild(tr);
     entryName.value=''; entryId.value=''; entryGrams.value='10'; entryName.focus();
@@ -337,10 +337,10 @@
       if(Array.isArray(d.items)){
         d.items.forEach(it=>{
           const tr = document.createElement('tr');
-          const line = (parseFloat(it.grams||'0') * parseFloat(it.unit_price||'0')).toFixed(1);
+          const line = (parseFloat(it.grams||'0') * parseFloat(it.unit_price||'0')).toFixed(2);
           tr.innerHTML = `<td>${it.name}<input type=\"hidden\" name=\"item_name\" value=\"${it.name}\"><input type=\"hidden\" name=\"item_herb_id\" value=\"${it.herb_id||''}\"></td>
             <td>${it.grams}<input type=\"hidden\" name=\"item_grams\" value=\"${it.grams}\"></td>
-            <td>${Number(it.unit_price||0).toFixed(1)}<input type=\"hidden\" name=\"item_unit_price\" value=\"${Number(it.unit_price||0).toFixed(1)}\"></td>
+            <td>${Number(it.unit_price||0).toFixed(2)}<input type=\"hidden\" name=\"item_unit_price\" value=\"${Number(it.unit_price||0).toFixed(2)}\"></td>
             <td class=\"row-total\">${line}</td>
             <td><button type=\"button\" class=\"btn-del-row\">删除</button></td>`;
           itemsBody.appendChild(tr);
