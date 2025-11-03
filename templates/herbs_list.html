@@ -1,0 +1,278 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>药材管理</h2>
+
+<form id="herbs-search-form" method="get" action="/herbs" class="row" style="gap:8px;align-items:center;">
+  <input id="herbs-q" type="text" name="q" value="{{ q }}" placeholder="快速筛选：中文/拼音/首字母/同义词（模糊）">
+  <button type="submit">筛选</button>
+  <a class="btn" href="/herbs/new">新增药材</a>
+  <a class="btn" href="/herbs/export">导出CSV</a>
+</form>
+
+<div class="row" style="display:flex;align-items:center;gap:8px;margin:6px 0 12px;">
+  <label for="herbs-import-file">导入CSV</label>
+  <form id="herbs-import-form" method="post" action="/herbs/import" enctype="multipart/form-data" style="display:inline-flex;gap:8px;">
+    <input id="herbs-import-file" type="file" name="file" accept=".csv">
+    <button id="herbs-import-btn" type="submit" class="btn">导入</button>
+  </form>
+  <div id="import-status" style="min-width:240px;font-size:12px;color:#555;display:none;">
+    <div class="progress" style="width:200px;height:8px;background:#eee;border-radius:4px;overflow:hidden;display:inline-block;vertical-align:middle;">
+      <div class="bar" style="width:0%;height:100%;background:#3b82f6;"></div>
+    </div>
+    <span class="txt" style="margin-left:8px;">准备上传…</span>
+  </div>
+</div>
+
+<div class="table-scroll">
+<table id="herbs-table">
+  <thead>
+    <tr><th class="col-name">名称</th><th style="width:16%">编辑单价</th><th>功能主治</th><th style="width:16%">操作</th></tr>
+  </thead>
+  <tbody>
+    {% for h in herbs %}
+    <tr data-name="{{ h.name_cn }}" data-py="{{ h.pinyin_full or '' }}" data-pyabbr="{{ h.pinyin_abbr or '' }}" data-synonyms="{{ h.synonyms or '' }}">
+      <td class="col-name" title="{{ h.name_cn }}">{{ h.name_cn }}</td>
+      <td>
+        <input type="number" step="0.1" name="unit_price_yuan_per_g" value="{{ '%.1f'|format(h.unit_price_yuan_per_g or 0) }}" min="0" style="width:90px" form="edit-{{ h.id }}">
+      </td>
+      <td>
+        <input type="text" name="note" value="{{ h.note or '' }}" placeholder="功能主治" style="width:100%" form="edit-{{ h.id }}">
+      </td>
+      <td>
+        <div class="op-grid">
+          <form id="edit-{{ h.id }}" method="post" action="/herbs/{{ h.id }}/edit">
+            <input type="hidden" name="name_cn" value="{{ h.name_cn }}">
+            <input type="hidden" name="synonyms" value="{{ h.synonyms or '' }}">
+            <input type="hidden" name="category" value="{{ h.category or '' }}">
+            <button type="submit" class="btn full">保存</button>
+          </form>
+          <form method="post" action="/herbs/{{ h.id }}/delete" onsubmit="return confirm('确认删除?')">
+            <button type="submit" class="btn full">删除</button>
+          </form>
+        </div>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  </table>
+</div>
+
+<script>
+  (function() {
+    // 实时模糊筛选（中文/拼音/首字母/同义词/备注）
+    const form = document.getElementById('herbs-search-form');
+    const input = document.getElementById('herbs-q');
+    const rows = Array.from(document.querySelectorAll('#herbs-table tbody tr'));
+    function norm(s){ return (s||'').toString().toLowerCase().trim(); }
+    function filter(){
+      const q = norm(input.value);
+      const tokens = q.split(/\s+/).filter(Boolean);
+      rows.forEach(tr => {
+        if (tokens.length === 0) { tr.style.display = ''; return; }
+        const text = norm([
+          tr.dataset.name,
+          tr.dataset.py,
+          tr.dataset.pyabbr,
+          tr.dataset.synonyms,
+          tr.querySelector('td.col-name') ? tr.querySelector('td.col-name').textContent : '',
+          (tr.querySelector('input[name="note"]') ? tr.querySelector('input[name="note"]').value : '')
+        ].join(' '));
+        const ok = tokens.every(t => text.includes(t));
+        tr.style.display = ok ? '' : 'none';
+      });
+      try {
+        const url = new URL(window.location);
+        if (q) url.searchParams.set('q', input.value); else url.searchParams.delete('q');
+        window.history.replaceState({}, '', url);
+      } catch(e){}
+    }
+    if (form) {
+      form.addEventListener('submit', function(ev){ ev.preventDefault(); filter(); });
+    }
+    if (input) {
+      input.addEventListener('input', filter);
+      filter();
+    }
+
+    // 导入交互：禁用按钮、进度条、结果提示
+    const importForm = document.getElementById('herbs-import-form');
+    const importBtn = document.getElementById('herbs-import-btn');
+    const importFile = document.getElementById('herbs-import-file');
+    const statusBox = document.getElementById('import-status');
+    const bar = statusBox ? statusBox.querySelector('.bar') : null;
+    const txt = statusBox ? statusBox.querySelector('.txt') : null;
+    function setProgress(p, t){ if (bar) bar.style.width = Math.max(0, Math.min(100, p)) + '%'; if (txt) txt.textContent = t; }
+
+    // 结果弹窗
+    const modal = document.createElement('div');
+    modal.id = 'import-result-modal';
+    modal.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9999;align-items:center;justify-content:center;';
+    modal.innerHTML = '\
+      <div style="background:#fff;border-radius:8px;min-width:380px;max-width:760px;padding:16px 18px;box-shadow:0 8px 32px rgba(0,0,0,0.2);">\
+        <h3 style="margin:0 0 10px;">导入结果</h3>\
+        <div id="import-result-body" style="font-size:13px;line-height:1.6;"></div>\
+        <div style="margin-top:14px;text-align:right;display:flex;gap:8px;justify-content:flex-end;">\
+          <button id="import-refresh" class="btn">刷新列表</button>\
+          <button id="import-close" class="btn" style="background:#e5e7eb;color:#111;">关闭</button>\
+        </div>\
+      </div>';
+    document.body.appendChild(modal);
+    function showResult(html){
+      document.getElementById('import-result-body').innerHTML = html;
+      modal.style.display = 'flex';
+    }
+    modal.addEventListener('click', function(e){ if (e.target === modal) modal.style.display = 'none'; });
+    document.addEventListener('click', function(e){
+      if (e.target && e.target.id === 'import-close') { modal.style.display = 'none'; }
+      if (e.target && e.target.id === 'import-refresh') { window.location.href = '/herbs'; }
+    });
+    if (importForm) {
+      importForm.addEventListener('submit', function(e){
+        e.preventDefault();
+        if (!importFile || !importFile.files || importFile.files.length === 0) {
+          alert('请选择要导入的 CSV 文件');
+          return;
+        }
+        if (!confirm('确认导入所选 CSV 吗？将按名称新增或更新药材。')) return;
+        importBtn.disabled = true;
+        statusBox.style.display = 'inline-block';
+        setProgress(0, '开始上传…');
+        const fd = new FormData(importForm);
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', importForm.action, true);
+        xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+        xhr.upload.onprogress = function(ev){
+          if (ev.lengthComputable) {
+            const pct = Math.round(ev.loaded * 100 / ev.total);
+            setProgress(pct, '上传中… ' + pct + '%');
+          } else {
+            setProgress(30, '上传中…');
+          }
+        };
+        xhr.upload.onload = function(){ setProgress(100, '已上传，服务器处理中…'); };
+        xhr.onreadystatechange = function(){
+          if (xhr.readyState === 4) {
+            if (xhr.status >= 200 && xhr.status < 400) {
+              try {
+                const ct = xhr.getResponseHeader('Content-Type') || '';
+                if (ct.includes('application/json')) {
+                  const data = JSON.parse(xhr.responseText || '{}');
+                  setProgress(100, `导入完成：总${data.total||0}，新增${data.created||0}，更新${data.updated||0}`);
+                  const warnList = (data.warnings||[]).map(w=>`<li>${w}</li>`).join('');
+                  const errList = (data.errors||[]).map(w=>`<li>${w}</li>`).join('');
+                  const dup = data.duplicates_in_file||0;
+                  const skipped = data.skipped_blank||0;
+                  const bodyHtml = `
+                    <p>共处理 <b>${data.total||0}</b> 行，新增 <b>${data.created||0}</b>，更新 <b>${data.updated||0}</b>。</p>
+                    <p>空名称跳过：${skipped}，文件内重复名称：${dup}。</p>
+                    ${warnList?`<div style="margin-top:8px;"><b>警告（前10条）：</b><ul>${warnList}</ul></div>`:''}
+                    ${errList?`<div style="margin-top:8px;color:#b91c1c;"><b>错误（前10条）：</b><ul>${errList}</ul></div>`:''}
+                    <p style="margin-top:8px;">如未看到新增，可能是文件中的名称与现有记录相同，已执行“更新”。</p>
+                  `;
+                  showResult(bodyHtml);
+                  return;
+                } else {
+                  setProgress(100, '导入完成');
+                  showResult('<p>导入完成，可点击“刷新列表”查看最新数据。</p>');
+                  return;
+                }
+              } catch(e) {
+                showResult('<p>导入完成，但解析结果失败。请刷新列表查看。</p>');
+                return;
+              }
+            } else {
+              importBtn.disabled = false;
+              setProgress(0, '导入失败：' + xhr.status + ' ' + xhr.statusText);
+              let msg = '导入失败，请检查文件格式或者稍后再试';
+              try { const data = JSON.parse(xhr.responseText||'{}'); if (data && data.detail) msg = '导入失败：' + data.detail; } catch(e){}
+              showResult('<p style="color:#b91c1c;">' + msg + '</p>');
+            }
+          }
+        };
+        xhr.onerror = function(){
+          importBtn.disabled = false;
+          setProgress(0, '网络错误，导入失败');
+          showResult('<p style="color:#b91c1c;">网络错误，导入失败</p>');
+        };
+        xhr.send(fd);
+      });
+    }
+  })();
+</script>
+
+<script>
+  (function(){
+    // 功能主治自动搜索弹窗
+    const modal = document.createElement('div');
+    modal.id = 'note-suggest-modal';
+    modal.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9999;align-items:center;justify-content:center;';
+    modal.innerHTML = '\
+      <div style="background:#fff;border-radius:8px;min-width:520px;max-width:880px;padding:16px 18px;box-shadow:0 8px 32px rgba(0,0,0,0.2);">\
+        <h3 style="margin:0 0 10px;">功能主治建议</h3>\
+        <div id="note-suggest-meta" style="font-size:12px;color:#6b7280;margin-bottom:8px;"></div>\
+        <textarea id="note-suggest-text" style="width:100%;min-height:180px;border:1px solid #e5e7eb;border-radius:6px;padding:10px;color:#6b7280;background:#fafafa;white-space:pre-wrap;"></textarea>\
+        <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;">\
+          <button id="note-suggest-apply" class="btn">填入并关闭</button>\
+          <button id="note-suggest-close" class="btn" style="background:#e5e7eb;color:#111;">关闭</button>\
+        </div>\
+      </div>';
+    document.body.appendChild(modal);
+    const textEl = modal.querySelector('#note-suggest-text');
+    const metaEl = modal.querySelector('#note-suggest-meta');
+    let targetInput = null;
+    const cache = Object.create(null);
+
+    function openModal() { modal.style.display = 'flex'; }
+    function closeModal() { modal.style.display = 'none'; }
+
+    modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+    modal.querySelector('#note-suggest-close').addEventListener('click', () => closeModal());
+    modal.querySelector('#note-suggest-apply').addEventListener('click', () => {
+      if (targetInput) { targetInput.value = textEl.value; }
+      closeModal();
+    });
+
+    async function fetchSuggest(name){
+      const key = name.trim();
+      if (cache[key]) return cache[key];
+      const url = '/herbs/suggest_note?name=' + encodeURIComponent(key);
+      try {
+        const r = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        const j = await r.json();
+        cache[key] = j;
+        return j;
+      } catch(e) {
+        return { ok:false, error: String(e) };
+      }
+    }
+
+    document.querySelectorAll('#herbs-table tbody tr').forEach(tr => {
+      const name = (tr.dataset && tr.dataset.name) || tr.querySelector('td.col-name')?.textContent || '';
+      const noteInput = tr.querySelector('input[name="note"]');
+      if (!noteInput) return;
+      noteInput.addEventListener('focus', async () => {
+        if (noteInput.value && noteInput.value.trim() !== '') return; // 有值则不打扰
+        targetInput = noteInput;
+        metaEl.textContent = '正在为 “' + name + '” 查询…';
+        textEl.value = '';
+        openModal();
+        const data = await fetchSuggest(name);
+        if (!data || data.ok === false) {
+          metaEl.textContent = '查询失败，请稍后再试。';
+          textEl.value = '';
+          return;
+        }
+        if (!data.suggestions || data.suggestions.length === 0) {
+          metaEl.textContent = '未找到公开来源的介绍，可手动编辑。';
+          textEl.value = '';
+          return;
+        }
+        const s = data.suggestions[0];
+        metaEl.innerHTML = '来源：<a target="_blank" href="' + (s.url||'#') + '"> ' + (s.title||'') + ' </a>';
+        textEl.value = (s.text||'').trim();
+      }, { passive: true });
+    });
+  })();
+</script>
+
+{% endblock %}

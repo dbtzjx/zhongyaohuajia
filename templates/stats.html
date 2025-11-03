@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>统计</h2>
+<form method="get" action="/stats" class="row">
+  <label>周期</label>
+  <select name="period" id="period">
+    <option value="month" {% if period=='month' %}selected{% endif %}>按月</option>
+    <option value="year" {% if period=='year' %}selected{% endif %}>按年</option>
+  </select>
+  
+  <label>年份</label>
+  <input type="number" name="year" id="year" value="{{ year }}" min="2000" max="2100" required>
+  
+  <label>月份</label>
+  <input type="number" name="month" id="month" value="{{ month if month else '' }}" min="1" max="12" placeholder="按年查询时可留空">
+  
+  <label>会员</label>
+  <select name="member_id">
+    <option value="">(全部)</option>
+    {% for m in members %}
+      <option value="{{ m.id }}" {% if member_id and m.id==member_id %}selected{% endif %}>{{ m.name }}</option>
+    {% endfor %}
+  </select>
+  
+  <button type="submit">查询</button>
+</form>
+
+<div class="cards">
+  <div class="card">
+    <div class="card-title">处方数</div>
+    <div class="card-value">{{ count }}</div>
+  </div>
+  <div class="card">
+    <div class="card-title">总金额（元）</div>
+    <div class="card-value">{{ total }}</div>
+  </div>
+</div>
+
+{% if prescriptions %}
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>日期</th>
+      <th>患者</th>
+      <th>贴数</th>
+      <th>折扣(%)</th>
+      <th>总价(元)</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for p in prescriptions %}
+      <tr>
+        <td><a href="/prescriptions/{{ p.id }}">{{ p.id }}</a></td>
+        <td>{{ p.visit_date }}</td>
+        <td>{{ p.patient.name if p.patient else '未知' }}</td>
+        <td>{{ p.doses }}</td>
+        <td>{{ p.member_discount_rate if p.member_discount_rate is not none else '-' }}</td>
+        <td>{{ p.total_yuan }}</td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p style="text-align: center; padding: 20px; color: #666;">
+  暂无符合条件的处方记录
+</p>
+{% endif %}
+
+<script>
+// 根据周期类型动态调整月份输入框的必填状态
+document.getElementById('period').addEventListener('change', function() {
+  const monthInput = document.getElementById('month');
+  if (this.value === 'month') {
+    monthInput.placeholder = '请输入月份';
+  } else {
+    monthInput.placeholder = '按年查询时可留空';
+  }
+});
+</script>
+
+{% endblock %}
+

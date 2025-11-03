@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>患者管理</h2>
+<form method="get" action="/settings/patients" class="row">
+  <input type="text" name="q" value="{{ q or '' }}" placeholder="模糊筛选：姓名/电话">
+  <button type="submit">筛选</button>
+ </form>
+
+<div class="split">
+  <div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>姓名</th><th>就诊次数</th><th>会员</th></tr>
+        </thead>
+        <tbody>
+          {% for p in patients %}
+          <tr {% if selected_id and p.id==selected_id %}style="background:#eef4ff"{% endif %}>
+            <td>
+              <a href="/settings/patients?selected_id={{ p.id }}&q={{ q or '' }}">{{ p.name }}</a>
+            </td>
+            <td>{{ visit_counts.get(p.id, 0) }}</td>
+            <td>{% if p.member %}会员{% else %}-{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div>
+    {% if selected_patient %}
+      <h3>就诊记录 - {{ selected_patient.name }}</h3>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>ID</th><th>日期</th><th>贴数</th><th>总价</th></tr></thead>
+          <tbody>
+            {% for p in visits %}
+            <tr>
+              <td><a href="/prescriptions/{{ p.id }}">{{ p.id }}</a></td>
+              <td>{{ p.visit_date }}</td>
+              <td>{{ p.doses }}</td>
+              <td>{{ p.total_yuan }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="muted">选择左侧患者查看就诊记录</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+

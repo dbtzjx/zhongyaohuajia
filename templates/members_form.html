@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>{{ '编辑会员' if member else '新增会员' }}</h2>
+<form method="post">
+  <div class="form-grid">
+    <label>姓名</label>
+    <input type="text" name="name" value="{{ member.name if member else '' }}" required>
+    <label>电话</label>
+    <input type="text" name="phone" value="{{ member.phone if member else '' }}">
+    <label>性别</label>
+    <input type="text" name="gender" value="{{ member.gender if member else '' }}">
+    <label>生日</label>
+    <input type="date" name="birthdate" value="{{ member.birthdate if member else '' }}">
+    <label>折扣(0-100)</label>
+    <input type="number" name="discount_rate" min="0" max="100" value="{{ member.discount_rate if member and member.discount_rate is not none else '' }}">
+  </div>
+  <div class="row">
+    <button type="submit">保存</button>
+    <a class="btn" href="/members">返回</a>
+  </div>
+ </form>
+{% endblock %}
+

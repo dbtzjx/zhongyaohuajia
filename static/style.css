@@ -1,0 +1,94 @@
+*{box-sizing:border-box}
+body{font-family:Segoe UI,Arial,"PingFang SC","Microsoft Yahei",sans-serif;margin:0;background:#f7f9fb;color:#222}
+.container{max-width:1080px;margin:0 auto;padding:0 16px}
+.topbar{background:#fff;border-bottom:1px solid #e3e8ef;position:sticky;top:0;z-index:10}
+.brand{margin:0;padding:12px 0;font-size:18px}
+.brand a{text-decoration:none;color:#111}
+.nav{display:none}
+h2{margin-top:24px}
+.row{display:flex;gap:8px;align-items:center;margin:12px 0}
+.btn,button,input[type=submit]{background:var(--accent);color:#fff;border:none;border-radius:6px;padding:8px 12px;cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{filter:brightness(0.95)}
+input,select{padding:8px;border:1px solid #cfd7e6;border-radius:6px;background:#fff}
+/* Unify control height */
+input,select,button,.btn{height:36px}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e3e8ef;border-radius:8px;overflow:hidden}
+th,td{padding:10px;border-bottom:1px solid #eef2f7;text-align:left}
+thead tr{background:#f0f3f9}
+.muted{color:#6b7280}
+.form-grid{display:grid;grid-template-columns:160px 1fr;gap:8px;align-items:center}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:120px;margin:16px 0}
+.card{background:#fff;border:1px solid #e3e8ef;border-radius:8px;padding:12px}
+.card-title{font-size:12px;color:#6b7280}
+.card-value{font-size:24px;margin-top:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:16px 0}
+.totals{display:flex;gap:16px;justify-content:flex-end;padding:8px 0}
+
+/* Home centered buttons */
+.home-center{display:flex;gap:24px;justify-content:center;align-items:center;margin:80px 0}
+.cta{font-size:28px;padding:24px 40px;border-radius:12px;background:var(--accent);color:#fff;text-decoration:none;box-shadow:0 6px 16px rgba(43,125,233,.2)}
+.cta.secondary{background:#10b981}
+.cta:hover{filter:brightness(0.95)}
+
+/* Two-column layout for settings/patients */
+.split{display:grid;grid-template-columns: 1fr 1.4fr;gap:16px}
+.table-scroll{max-height:60vh;overflow:auto;border:1px solid #e3e8ef;border-radius:8px;background:#fff}
+.table-pres-items{max-height:42vh}
+/* max ~10 rows */
+.table-scroll-10{max-height:480px;overflow:auto;border:1px solid #e3e8ef;border-radius:8px;background:#fff}
+
+/* Operations grid in herbs list */
+.op-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center}
+.btn.full{width:100%}
+
+/* Name column: 6 Chinese chars wide, allow wrap or smaller font */
+.col-name{
+  width:6em;
+  max-width:6em;
+  min-width:6em;
+  white-space:normal;        /* allow wrapping */
+  overflow:visible;
+  text-overflow:clip;        /* no ellipsis */
+  word-break:break-word;     /* break long tokens if needed */
+  overflow-wrap:anywhere;    /* force wrap when space is tight */
+  line-height:1.2;
+  font-size:0.95em;          /* slightly smaller for dense rows */
+}
+
+/* Others three-row layout */
+.others-rows{display:grid;grid-template-columns: 1fr;gap:10px;background:#f5f7fb;padding:12px;border-radius:8px;border:1px solid #e3e8ef}
+.others-rows .row{display:grid;grid-template-columns: 140px 1fr;gap:10px;align-items:center;margin:0}
+
+/* Typeahead suggest */
+.suggest-wrap{position:relative}
+.suggest{position:absolute;left:0;top:58px;background:#fff;border:none;border-radius:8px;box-shadow:0 8px 20px rgba(16,24,40,.08);z-index:20;overflow:hidden;display:none}
+.suggest.open{display:block;border:1px solid #cfd7e6}
+.suggest ul{list-style:none !important;margin:0;padding:6px}
+.suggest li{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:6px;cursor:pointer}
+.suggest li:hover{background:#eef4ff}
+.suggest li.active{background:#dbe7ff}
+/* extra specificity for reliability */
+#suggestions ul{list-style:none !important;margin:0;padding:6px}
+#suggestions li.active{background:#dbe7ff}
+
+/* Small toggle for details (+/-) */
+details#more{display:flex;align-items:center;margin-left:12px}
+details#more > summary{list-style:none}
+details#more[open] > summary{list-style:none}
+.icon-toggle{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#6b7280;color:#fff;cursor:pointer;user-select:none;transition:transform .15s ease}
+.icon-toggle::after{content:"+";font-size:18px;line-height:1}
+details#more[open] .icon-toggle::after{content:"-"}
+/* Top form alignment */
+.form-top{display:grid;grid-template-columns:80px 200px 80px 180px auto;align-items:center;gap:16px}
+.form-top label{text-align:right}
+.form-top .suggest-wrap{width:100%}
+.form-top .suggest-wrap input[type=text]{width:100%}
+.form-top input[type=date]{width:100%}
+.form-top details.more-inline-inline{display:grid;grid-template-columns:40px 90px 90px 220px;gap:16px;align-items:center;margin-left:16px}
+.form-top details.more-inline-inline[open]{margin-right:0}
+.form-top details.more-inline-inline input[name=patient_age],
+.form-top details.more-inline-inline input[name=patient_gender]{width:calc(3em + 12px);min-width:calc(3em + 12px);text-align:center}
+.form-top details.more-inline-inline input[name=patient_phone]{width:200px}
+.patient-chip{display:inline-flex;align-items:center;gap:6px;background:#eef2ff;color:#334;padding:4px 8px;border-radius:999px;margin-left:8px}
+.patient-chip button{background:transparent;border:none;color:#334;height:auto;padding:0;cursor:pointer}
+.suggest .muted{margin-left:8px}

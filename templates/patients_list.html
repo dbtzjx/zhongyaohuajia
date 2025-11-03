@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>患者管理</h2>
+<div class="row">
+  <input id="patients-q" type="text" placeholder="快速筛选：姓名/电话/性别/会员 (即时)">
+  <a class="btn" href="/patients/new">新增患者</a>
+  <a class="btn" href="/prescriptions/new">新开处方</a>
+ </div>
+<div class="table-scroll-10">
+<table id="patients-table">
+  <thead>
+    <tr><th>姓名</th><th>年龄</th><th>性别</th><th>电话</th><th>会员</th><th>操作</th></tr>
+  </thead>
+  <tbody>
+    {% for p in patients %}
+    <tr data-name="{{ p.name or '' }}" data-gender="{{ p.gender or '' }}" data-phone="{{ p.phone or '' }}" data-member="{{ p.member.name if p.member else '' }}">
+      <td>{{ p.name }}</td>
+      <td>{{ p.age or '' }}</td>
+      <td>{{ p.gender or '' }}</td>
+      <td>{{ p.phone or '' }}</td>
+      <td>{{ p.member.name if p.member else '' }}</td>
+      <td>
+        <a href="/patients/{{ p.id }}/edit">编辑</a>
+        <form method="post" action="/patients/{{ p.id }}/delete" style="display:inline" onsubmit="return confirm('确认删除?')">
+          <button type="submit">删除</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+ </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function(){
+    const input = document.getElementById('patients-q');
+    const rows = Array.from(document.querySelectorAll('#patients-table tbody tr'));
+    function norm(s){ return (s||'').toString().toLowerCase().trim(); }
+    function filter(){
+      const q = norm(input.value);
+      const tokens = q.split(/\s+/).filter(Boolean);
+      rows.forEach(tr => {
+        if(tokens.length===0){ tr.style.display=''; return; }
+        const text = norm([
+          tr.dataset.name, tr.dataset.gender, tr.dataset.phone, tr.dataset.member,
+          tr.cells[0]?.textContent, tr.cells[3]?.textContent
+        ].join(' '));
+        const ok = tokens.every(t => text.includes(t));
+        tr.style.display = ok ? '' : 'none';
+      });
+    }
+    if (input){ input.addEventListener('input', filter); }
+  })();
+</script>
+{% endblock %}
+

@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>{{ '编辑患者' if patient else '新增患者' }}</h2>
+<form method="post">
+  <div class="form-grid">
+    <label>姓名</label>
+    <input type="text" name="name" value="{{ patient.name if patient else '' }}" required>
+    <label>年龄</label>
+    <input type="number" name="age" value="{{ patient.age if patient and patient.age is not none else '' }}">
+    <label>性别</label>
+    <input type="text" name="gender" value="{{ patient.gender if patient else '' }}">
+    <label>电话</label>
+    <input type="text" name="phone" value="{{ patient.phone if patient else '' }}">
+    <label>会员</label>
+    <select name="member_id">
+      <option value="">(无)</option>
+      {% for m in members %}
+        <option value="{{ m.id }}" {% if patient and patient.member_id==m.id %}selected{% endif %}>{{ m.name }}{% if m.discount_rate is not none %}({{ m.discount_rate }}%)
+        {% endif %}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="row">
+    <button type="submit">保存</button>
+    <a class="btn" href="/patients">返回</a>
+  </div>
+ </form>
+{% endblock %}
+

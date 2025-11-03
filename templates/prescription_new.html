@@ -1,0 +1,390 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>新开处方</h2>
+<form method="post" action="/prescriptions" id="prescription-form">
+  <!-- 顶部：患者姓名 + 日期；更多选项折叠 -->
+  <div class="row form-top">
+    <label>患者姓名</label>
+    <div class="suggest-wrap">
+      <input type="text" name="patient_name" id="patient_name" placeholder="必填，支持模糊筛选" required autocomplete="off">
+      <input type="hidden" name="patient_id" id="patient_id">
+      <div id="psuggest" class="suggest"></div>
+      <span id="patient_chip" class="patient-chip" style="display:none"></span>
+    </div>
+    <label class="date-label">就诊日期</label>
+    <input type="date" name="visit_date" value="{{ today }}" required>
+    <details id="more" class="more-inline-inline">
+      <summary class="icon-toggle" title="更多" aria-label="展开更多选项"></summary>
+      <input type="number" name="patient_age" placeholder="年龄">
+      <input type="text" name="patient_gender" placeholder="性别">
+      <input type="text" name="patient_phone" placeholder="电话">
+    </details>
+  </div>
+
+  <!-- 主体两栏：左侧录入，右侧明细 -->
+  <div class="split">
+    <div>
+      <fieldset>
+        <legend>药品录入</legend>
+        <input type="hidden" id="entry_herb_id">
+        <div class="row" style="align-items:flex-end;gap:12px;flex-wrap:wrap;">
+          <div class="suggest-wrap" style="flex:1 1 260px">
+            <label>药名</label>
+            <input type="text" id="entry_herb_name" autocomplete="off" placeholder="中文/拼音首字母 模糊检索">
+            <div id="suggestions" class="suggest"></div>
+          </div>
+          <div>
+            <label>剂量(克)</label>
+            <input type="number" id="entry_grams" min="1" value="10">
+          </div>
+          <div>
+            <button type="button" id="btn_add">添加</button>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>其他</legend>
+        <div class="others-rows">
+          <div class="row">
+            <label>疗程(天)</label>
+            <input type="number" id="doses" name="doses" value="7" min="1">
+          </div>
+          <div class="row">
+            <label>煎药费(元/付)</label>
+            <input type="number" id="decoction_fee" name="decoction_fee_per_dose_yuan" value="2" min="0">
+          </div>
+          <div class="row">
+            <label>会员折扣(0-100)</label>
+            <input type="number" id="member_discount_rate" name="member_discount_rate" min="0" max="100" placeholder="例如 90">
+          </div>
+        </div>
+      </fieldset>
+      <div class="row">
+        <button type="submit">保存处方</button>
+        <button type="button" id="btn_clear" class="btn" style="background:#ef4444">清除</button>
+        <a class="btn" href="/">返回</a>
+      </div>
+    </div>
+
+    <div>
+      <fieldset>
+        <legend>处方明细</legend>
+        <div class="table-scroll table-pres-items">
+          <table>
+            <thead>
+              <tr><th>药材</th><th>克数</th><th>单价(元/克)</th><th>行小计</th><th>操作</th></tr>
+            </thead>
+            <tbody id="items-body"></tbody>
+          </table>
+        </div>
+        <div class="totals">
+          <div>小计：<strong id="subtotal_count">0</strong> 味</div>
+          <div>合计：<strong id="total">0</strong> 元</div>
+        </div>
+      </fieldset>
+    </div>
+  </div>
+
+  <!-- 隐藏输入容器：用于提交到后端 -->
+  <div id="hidden-items" style="display:none"></div>
+
+ </form>
+
+{% endblock %}
+{% block scripts %}
+<script>
+  const TODAY = "{{ today }}";
+  const suggestBox = document.getElementById('suggestions');
+  const pSuggestBox = document.getElementById('psuggest');
+  const entryName = document.getElementById('entry_herb_name');
+  const entryId = document.getElementById('entry_herb_id');
+  const entryGrams = document.getElementById('entry_grams');
+  const btnAdd = document.getElementById('btn_add');
+  const btnClear = document.getElementById('btn_clear');
+  const itemsBody = document.getElementById('items-body');
+  const hiddenItems = document.getElementById('hidden-items');
+  const form = document.getElementById('prescription-form');
+  const patientName = document.getElementById('patient_name');
+  const patientId = document.getElementById('patient_id');
+  const patientChip = document.getElementById('patient_chip');
+
+  let selIndex = -1;
+  let currentList = [];
+  let debounceTimer = null;
+  let pSelIndex = -1;
+  let pList = [];
+  let dirty = false;
+
+  function fetchSuggest(q){
+    if(!q){ suggestBox.innerHTML=''; suggestBox.classList.remove('open'); currentList=[]; selIndex=-1; return; }
+    fetch(`/api/herbs?q=${encodeURIComponent(q)}&limit=8`).then(r=>r.json()).then(data=>{
+      currentList = data.items || [];
+      // 输入有内容时，自动定位到第一条建议，便于直接回车选择
+      selIndex = currentList.length > 0 ? 0 : -1;
+      renderSuggest();
+    }).catch(()=>{});
+  }
+  function renderSuggest(){
+    if(currentList.length===0){ suggestBox.innerHTML=''; suggestBox.classList.remove('open'); return; }
+    suggestBox.innerHTML = '<ul>'+currentList.map((it,i)=>`<li data-i="${i}" class="${i===selIndex?'active':''}">${it.name_cn}<span class=\"muted\"> ¥${(it.unit_price_yuan_per_g).toFixed?it.unit_price_yuan_per_g.toFixed(1):it.unit_price_yuan_per_g}/g</span></li>`).join('')+'</ul>';
+    positionSuggest();
+    suggestBox.classList.add('open');
+  }
+  // patient suggest
+  function pFetchSuggest(q){
+    if(!q){ pSuggestBox.innerHTML=''; pSuggestBox.classList.remove('open'); pList=[]; pSelIndex=-1; return; }
+    fetch(`/api/patients?q=${encodeURIComponent(q)}&limit=8`).then(r=>r.json()).then(data=>{
+      pList = data.items || []; pSelIndex = pList.length>0?0:-1; pRenderSuggest();
+    }).catch(()=>{});
+  }
+  function pRenderSuggest(){
+    if(pList.length===0){ pSuggestBox.innerHTML=''; pSuggestBox.classList.remove('open'); return; }
+    pSuggestBox.innerHTML = '<ul>'+pList.map((it,i)=>`<li data-i=\"${i}\" class=\"${i===pSelIndex?'active':''}\">${it.name}${it.phone?(' <span class=\\\"muted\\\">'+it.phone+'</span>'):''}</li>`).join('')+'</ul>';
+    // position near patientName
+    const wrapRect = patientName.offsetParent.getBoundingClientRect();
+    const inputRect = patientName.getBoundingClientRect();
+    pSuggestBox.style.left = (inputRect.left - wrapRect.left) + 'px';
+    pSuggestBox.style.top = (patientName.offsetTop + patientName.offsetHeight + 6) + 'px';
+    pSuggestBox.style.width = patientName.offsetWidth + 'px';
+    pSuggestBox.classList.add('open');
+  }
+  function pAccept(i){
+    if(i<0 || i>=pList.length) return;
+    const it = pList[i];
+    patientName.value = it.name;
+    patientId.value = it.id;
+    renderPatientChip(it);
+    pSuggestBox.innerHTML=''; pSuggestBox.classList.remove('open');
+  }
+  function renderPatientChip(it){
+    if(!it || !it.name){ patientChip.style.display='none'; patientChip.innerHTML=''; return; }
+    const extra = it.phone?`（${it.phone}）`:'';
+    patientChip.innerHTML = `${it.name}${extra} <button type="button" aria-label="清除" onclick="(function(){document.getElementById('patient_name').value='';document.getElementById('patient_id').value='';document.getElementById('patient_chip').style.display='none';})()">×</button>`;
+    patientChip.style.display='inline-flex';
+  }
+  function positionSuggest(){
+    const wrapRect = entryName.offsetParent.getBoundingClientRect();
+    const inputRect = entryName.getBoundingClientRect();
+    const left = inputRect.left - wrapRect.left;
+    const top = (entryName.offsetTop + entryName.offsetHeight + 6);
+    suggestBox.style.left = left + 'px';
+    suggestBox.style.top = top + 'px';
+    suggestBox.style.width = entryName.offsetWidth + 'px';
+  }
+  function focusGramsSelect(){
+    entryGrams.focus();
+    try { entryGrams.select(); } catch(e) {}
+    try { entryGrams.setSelectionRange(0, 999); } catch(e) {}
+  }
+  function accept(index){
+    if(index<0 || index>=currentList.length) return;
+    const it = currentList[index];
+    entryName.value = it.name_cn;
+    entryId.value = it.id;
+    focusGramsSelect();
+    suggestBox.innerHTML='';
+    suggestBox.classList.remove('open');
+  }
+  entryName.addEventListener('input', (e)=>{
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(()=> fetchSuggest(entryName.value.trim()), 180);
+  });
+  window.addEventListener('resize', ()=>{ if(suggestBox.classList.contains('open')) positionSuggest(); });
+  entryName.addEventListener('keydown', (e)=>{
+    if(e.key==='ArrowDown'){ selIndex = Math.min(currentList.length-1, selIndex+1); renderSuggest(); e.preventDefault(); }
+    else if(e.key==='ArrowUp'){ selIndex = Math.max(-1, selIndex-1); renderSuggest(); e.preventDefault(); }
+    else if(e.key==='Enter'){
+      if(selIndex>=0){ accept(selIndex); e.preventDefault(); }
+      else if(entryName.value.trim()){ focusGramsSelect(); e.preventDefault(); }
+    }
+  });
+  entryGrams.addEventListener('focus', ()=>{ try { entryGrams.select(); } catch(e) {} });
+  suggestBox.addEventListener('mousedown', (e)=>{
+    const li = e.target.closest('li');
+    if(!li) return;
+    accept(parseInt(li.dataset.i));
+  });
+  document.addEventListener('keydown', (e)=>{ if(e.key==='Escape'){ suggestBox.innerHTML=''; suggestBox.classList.remove('open'); }});
+  patientName.addEventListener('input', ()=>{ clearTimeout(debounceTimer); debounceTimer=setTimeout(()=>pFetchSuggest(patientName.value.trim()),180); });
+  patientName.addEventListener('keydown', (e)=>{
+    if(e.key==='ArrowDown'){ pSelIndex = Math.min(pList.length-1, pSelIndex+1); pRenderSuggest(); e.preventDefault(); }
+    else if(e.key==='ArrowUp'){ pSelIndex = Math.max(-1, pSelIndex-1); pRenderSuggest(); e.preventDefault(); }
+    else if(e.key==='Enter'){
+      if(pSelIndex>=0){ pAccept(pSelIndex); e.preventDefault(); }
+    }
+  });
+  pSuggestBox.addEventListener('mousedown', (e)=>{ const li=e.target.closest('li'); if(!li) return; pAccept(parseInt(li.dataset.i)); });
+
+  function addItem(){
+    const name = entryName.value.trim();
+    const grams = parseInt(entryGrams.value||'0');
+    if(!name || !grams){ return; }
+    // If choose from suggest, we have id and maybe price in list
+    const found = currentList.find(it=>it.name_cn===name) || {};
+    const id = entryId.value || found.id || '';
+    const price = found.unit_price_yuan_per_g ?? 0;
+    const line = grams * parseFloat(price || 0);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${name}<input type="hidden" name="item_name" value="${name}"><input type="hidden" name="item_herb_id" value="${id}"></td>
+      <td>${grams}<input type="hidden" name="item_grams" value="${grams}"></td>
+      <td>${Number(price).toFixed(1)}<input type="hidden" name="item_unit_price" value="${Number(price).toFixed(1)}"></td>
+      <td class="row-total">${line.toFixed(1)}</td>
+      <td><button type="button" class="btn-del-row">删除</button></td>`;
+    itemsBody.appendChild(tr);
+    entryName.value=''; entryId.value=''; entryGrams.value='10'; entryName.focus();
+    markDirty();
+    recalcTotal();
+    saveDraft();
+    scrollItemsToBottom();
+  }
+  btnAdd.addEventListener('click', addItem);
+  entryGrams.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ addItem(); e.preventDefault(); }});
+  itemsBody.addEventListener('click', (e)=>{
+    const btn = e.target.closest('.btn-del-row');
+    if(btn){ btn.closest('tr').remove(); markDirty(); recalcTotal(); saveDraft(); }
+  });
+  window.addEventListener('load', ()=>{ entryName.focus(); });
+
+  // On submit: if member_discount_rate provided, set is_member=true
+  form.addEventListener('submit', (e)=>{
+    const v = document.getElementById('member_discount_rate').value;
+    if(v && v.trim() !== ''){
+      const hidden = document.createElement('input');
+      hidden.type='hidden'; hidden.name='is_member'; hidden.value='true';
+      form.appendChild(hidden);
+    }
+    // submitting -> clear draft and disable warning
+    try { localStorage.removeItem('prescription_draft'); } catch(_) {}
+    dirty = false;
+  });
+
+  // Totals
+  function recalcTotal(){
+    let sum = 0;
+    const rows = itemsBody.querySelectorAll('tr');
+    rows.forEach(tr=>{
+      const rt = parseFloat(tr.querySelector('.row-total').textContent||'0');
+      sum += rt;
+    });
+    const doses = parseInt(document.getElementById('doses').value||'1');
+    let subtotal = sum * doses;
+    const discount = document.getElementById('member_discount_rate').value;
+    if(discount){ subtotal = subtotal * (parseFloat(discount)/100); }
+    const decFee = parseInt(document.getElementById('decoction_fee').value||'0');
+    const decTotal = decFee * doses;
+  document.getElementById('subtotal_count').textContent = rows.length.toString();
+  document.getElementById('total').textContent = Math.round(subtotal + decTotal);
+  }
+  window.recalcTotal = recalcTotal;
+  // real-time on doses/fee/discount changes
+  document.getElementById('doses').addEventListener('input', recalcTotal);
+  document.getElementById('decoction_fee').addEventListener('input', recalcTotal);
+  document.getElementById('member_discount_rate').addEventListener('input', recalcTotal);
+
+  // mark dirty on any input changes to warn when leaving
+  function markDirty(){ dirty = true; }
+  form.addEventListener('input', markDirty, true);
+  window.addEventListener('beforeunload', function (e) {
+    if(!dirty) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+
+  // Draft persistence in localStorage
+  function collectItems(){
+    const rows = Array.from(itemsBody.querySelectorAll('tr'));
+    return rows.map(tr=>({
+      name: tr.querySelector('input[name="item_name"]').value,
+      herb_id: tr.querySelector('input[name="item_herb_id"]').value,
+      grams: tr.querySelector('input[name="item_grams"]').value,
+      unit_price: tr.querySelector('input[name="item_unit_price"]').value,
+    }));
+  }
+  function saveDraft(){
+    const draft = {
+      patient_name: patientName.value,
+      patient_id: patientId.value,
+      visit_date: document.querySelector('input[name="visit_date"]').value,
+      doses: document.getElementById('doses').value,
+      decoction_fee: document.getElementById('decoction_fee').value,
+      discount: document.getElementById('member_discount_rate').value,
+      items: collectItems(),
+    };
+    try { localStorage.setItem('prescription_draft', JSON.stringify(draft)); } catch(_) {}
+  }
+  form.addEventListener('input', saveDraft, true);
+
+  function restoreDraft(){
+    let raw = null; try { raw = localStorage.getItem('prescription_draft'); } catch(_) {}
+    if(!raw) return;
+    try{
+      const d = JSON.parse(raw);
+      if(d.patient_name) patientName.value = d.patient_name;
+      if(d.patient_id) patientId.value = d.patient_id;
+      if(d.visit_date){
+        const inp = document.querySelector('input[name="visit_date"]');
+        // 若草稿日期早于今天，仍以今天为准
+        if (!TODAY || d.visit_date >= TODAY) {
+          inp.value = d.visit_date;
+        } else {
+          inp.value = TODAY;
+        }
+      }
+      if(d.doses) document.getElementById('doses').value = d.doses;
+      if(d.decoction_fee) document.getElementById('decoction_fee').value = d.decoction_fee;
+      if(d.discount) document.getElementById('member_discount_rate').value = d.discount;
+      if(Array.isArray(d.items)){
+        d.items.forEach(it=>{
+          const tr = document.createElement('tr');
+          const line = (parseFloat(it.grams||'0') * parseFloat(it.unit_price||'0')).toFixed(1);
+          tr.innerHTML = `<td>${it.name}<input type=\"hidden\" name=\"item_name\" value=\"${it.name}\"><input type=\"hidden\" name=\"item_herb_id\" value=\"${it.herb_id||''}\"></td>
+            <td>${it.grams}<input type=\"hidden\" name=\"item_grams\" value=\"${it.grams}\"></td>
+            <td>${Number(it.unit_price||0).toFixed(1)}<input type=\"hidden\" name=\"item_unit_price\" value=\"${Number(it.unit_price||0).toFixed(1)}\"></td>
+            <td class=\"row-total\">${line}</td>
+            <td><button type=\"button\" class=\"btn-del-row\">删除</button></td>`;
+          itemsBody.appendChild(tr);
+        });
+      }
+      recalcTotal();
+    }catch(_){ }
+  }
+  window.addEventListener('load', function(){
+    restoreDraft();
+    // 若当前值为空或早于今天，强制设置为今天
+    const inp = document.querySelector('input[name="visit_date"]');
+    if (inp) {
+      if (!inp.value || inp.value < TODAY) { inp.value = TODAY; }
+    }
+  });
+  // remember more section open state and keyboard toggle Alt+M
+  const more = document.getElementById('more');
+  try{ more.open = (localStorage.getItem('more_open')==='true'); }catch(_){ }
+  more.addEventListener('toggle', ()=>{ try{ localStorage.setItem('more_open', more.open?'true':'false'); }catch(_){} });
+  window.addEventListener('keydown', (e)=>{ if(e.altKey && (e.key==='m' || e.key==='M')){ e.preventDefault(); more.open = !more.open; }});
+
+  // Scroll helper to keep list at last row
+  function scrollItemsToBottom(){
+    const wrap = document.querySelector('.table-pres-items');
+    if(wrap){ wrap.scrollTop = wrap.scrollHeight; }
+  }
+
+  // Clear button with confirmation
+  function clearForm(){
+    if(!confirm('确认清除当前已填写的处方内容？此操作不可撤销。')) return;
+    // clear items
+    itemsBody.innerHTML='';
+    // clear inputs
+    patientName.value=''; patientId.value='';
+    entryName.value=''; entryId.value=''; entryGrams.value='10';
+    document.getElementById('doses').value='7';
+    document.getElementById('decoction_fee').value='2';
+    document.getElementById('member_discount_rate').value='';
+    // keep visit date as is
+    try { localStorage.removeItem('prescription_draft'); } catch(_) {}
+    dirty = false;
+    recalcTotal();
+  }
+  btnClear.addEventListener('click', clearForm);
+</script>
+{% endblock %}

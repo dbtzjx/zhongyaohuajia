@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="muted" style="margin:8px 0; font-size:12px;">
+  今日处方数：{{ count_today }} ｜ 今日金额（元）：{{ total_today }}
+ </div>
+
+<div class="home-center">
+  <a class="cta" href="/prescriptions/new">开 方</a>
+  <a class="cta secondary" href="/settings">设 置</a>
+</div>
+{% endblock %}

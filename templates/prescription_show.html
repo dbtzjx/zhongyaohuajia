@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>处方详情 #{{ pres.id }}</h2>
+<section class="grid">
+  <div>患者：{{ pres.patient.name }}</div>
+  <div>日期：{{ pres.visit_date }}</div>
+  <div>贴数：{{ pres.doses }}</div>
+  <div>代煎费(元/付)：{{ pres.decoction_fee_per_dose_yuan }}</div>
+  <div>折扣：{{ pres.member_discount_rate if pres.member_discount_rate is not none else '无' }}</div>
+  <div>小计：{{ '%.2f'|format(pres.subtotal_yuan or 0) }} 元</div>
+  <div>总价：<strong>{{ pres.total_yuan }}</strong> 元</div>
+</section>
+
+<table>
+  <thead>
+    <tr><th>药材</th><th>克数</th><th>单价(元/克)</th><th>行小计</th></tr>
+  </thead>
+  <tbody>
+    {% for it in pres.items %}
+    <tr>
+      <td>{{ it.herb_name_snapshot }}</td>
+      <td>{{ it.grams }}</td>
+      <td>{{ '%.1f'|format(it.unit_price_yuan_per_g or 0) }}</td>
+      <td>{{ '%.1f'|format(it.line_total_yuan or 0) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<div class="row"><a class="btn" href="/prescriptions/new">继续开方</a> <a class="btn" href="/">返回首页</a></div>
+{% endblock %}
