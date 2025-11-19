@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
+from typing import List, Optional
 
 from sqlalchemy import (
     Boolean,
@@ -39,7 +39,7 @@ class Herb(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_ts)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now_ts, onupdate=now_ts)
 
-    items: Mapped[list[PrescriptionItem]] = relationship(
+    items: Mapped[List['PrescriptionItem']] = relationship(
         back_populates="herb"
     )
 
@@ -55,7 +55,7 @@ class Member(Base):
     discount_rate: Mapped[Optional[int]] = mapped_column(Integer)  # 0-100
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_ts)
 
-    patients: Mapped[list[Patient]] = relationship(back_populates="member")
+    patients: Mapped[List['Patient']] = relationship(back_populates="member")
 
 
 class Patient(Base):
@@ -69,8 +69,8 @@ class Patient(Base):
     member_id: Mapped[Optional[int]] = mapped_column(ForeignKey("members.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_ts)
 
-    member: Mapped[Optional[Member]] = relationship(back_populates="patients")
-    prescriptions: Mapped[list[Prescription]] = relationship(
+    member: Mapped[Optional['Member']] = relationship(back_populates="patients")
+    prescriptions: Mapped[List['Prescription']] = relationship(
         back_populates="patient", cascade="all, delete-orphan"
     )
 
@@ -90,8 +90,8 @@ class Prescription(Base):
     total_yuan: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now_ts)
 
-    patient: Mapped[Patient] = relationship(back_populates="prescriptions")
-    items: Mapped[list[PrescriptionItem]] = relationship(
+    patient: Mapped['Patient'] = relationship(back_populates="prescriptions")
+    items: Mapped[List['PrescriptionItem']] = relationship(
         back_populates="prescription", cascade="all, delete-orphan"
     )
 
@@ -107,8 +107,8 @@ class PrescriptionItem(Base):
     unit_price_yuan_per_g: Mapped[float] = mapped_column(Numeric(10, 2), default=0.0)
     line_total_yuan: Mapped[float] = mapped_column(Numeric(12, 2), default=0.0)
 
-    prescription: Mapped[Prescription] = relationship(back_populates="items")
-    herb: Mapped[Optional[Herb]] = relationship(back_populates="items")
+    prescription: Mapped['Prescription'] = relationship(back_populates="items")
+    herb: Mapped[Optional['Herb']] = relationship(back_populates="items")
 
 
 class BackupRecord(Base):

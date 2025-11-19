@@ -1,0 +1,23 @@
+# Windows 7 compatible dependencies (Python 3.8)
+
+# Web framework
+fastapi==0.104.1
+uvicorn==0.23.2
+
+# Database
+SQLAlchemy==2.0.23
+
+# Template engine
+Jinja2==3.1.2
+
+# Form processing
+python-multipart==0.0.9
+
+# Data validation (compatible with FastAPI 0.104.1)
+pydantic==2.5.0
+
+# Pinyin generation (offline library)
+pypinyin==0.49.0
+
+# HTTP client (optional, for herb note suggestion feature)
+httpx==0.25.0
